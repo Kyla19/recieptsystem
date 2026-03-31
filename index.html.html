@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Online Receipt System (Admin + Image Upload)</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT.appspot.com"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+const storage = getStorage(app);
+
+window.login = async function() {
+  const email = document.getElementById("adminEmail").value;
+  const password = document.getElementById("adminPass").value;
+
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    alert("Admin Logged In!");
+    document.getElementById("adminPanel").style.display = "block";
+  } catch (e) {
+    alert("Login Failed");
+  }
+};
+
+window.submitData = async function() {
+  const name = document.getElementById("name").value;
+  const email = document.getElementById("email").value;
+  const total = document.getElementById("total amount").value;
+  const date = document.getElementById("date").value;
+  const file = document.getElementById("image").files[0];
+
+  if (!name || !email || !total || !date || !file) {
+    alert("Complete all fields");
+    return;
+  }
+
+  const storageRef = ref(storage, 'receipts/' + file.name);
+  await uploadBytes(storageRef, file);
+  const imageUrl = await getDownloadURL(storageRef);
+
+  await addDoc(collection(db, "records"), {
+    name, email, total, date, imageUrl
+  });
+
+  alert("Submitted with Image!");
+};
+
+window.exportExcel = async function() {
+  const querySnapshot = await getDocs(collection(db, "records"));
+  let data = [];
+
+  querySnapshot.forEach(doc => data.push(doc.data()));
+
+  const ws = XLSX.utils.json_to_sheet(data);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Records");
+  XLSX.writeFile(wb, "records.xlsx");
+};
+</script>
+
+<style>
+body {
+  font-family: Arial;
+  background: linear-gradient(270deg, #a0c4ff, #cdb4db, #ffc8dd, #fff1a8);
+}
+.container {
+  background: white;
+  padding: 20px;
+  width: 350px;
+  margin: 20px auto;
+  border-radius: 10px;
+  text-align: center;
+}
+input { width:90%; padding:10px; margin:5px; }
+button { padding:10px; margin:5px; }
+#adminPanel { display:none; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h3>User Submission</h3>
+  <input id="name" placeholder="Name">
+  <input id="email" placeholder="Email">
+  <input id="total amount" placeholder="Total">
+  <input type="date" id="date">
+  <input type="file" id="image">
+  <button onclick="submitData()">Submit</button>
+</div>
+
+<div class="container">
+  <h3>Admin Login</h3>
+  <input id="adminEmail" placeholder="Admin Email">
+  <input id="adminPass" type="password" placeholder="Password">
+  <button onclick="login()">Login</button>
+</div>
+
+<div class="container" id="adminPanel">
+  <h3>Admin Panel</h3>
+  <button onclick="exportExcel()">Export Excel</button>
+</div>
+
+</body>
+</html>
